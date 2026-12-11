@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>صحة مصر | نظام حجز مواعيد المستشفيات الذكي</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    body.ar { font-family: 'Cairo', sans-serif; }
+    body.en { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="ar min-h-screen bg-slate-50 text-slate-900">
+
+  <!-- Top Navbar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-lg font-extrabold text-white shadow-sm">
+          ص
+        </div>
+        <div>
+          <div id="brand-title" class="text-base font-extrabold text-slate-900">صحة مصر الطبية</div>
+          <div id="brand-sub" class="text-xs text-slate-500">القاهرة • الإسكندرية • الجيزة</div>
+        </div>
+      </div>
+
+      <nav class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-bold">
+        <button onclick="switchTab('patient')" id="tab-patient" class="tab-btn rounded-lg bg-teal-600 px-3 py-1.5 text-white">
+          بوابة المريض والحجز
+        </button>
+        <button onclick="switchTab('doctor')" id="tab-doctor" class="tab-btn rounded-lg bg-slate-100 px-3 py-1.5 text-slate-700 hover:bg-teal-50">
+          لوحة الطبيب
+        </button>
+        <button onclick="switchTab('admin')" id="tab-admin" class="tab-btn rounded-lg bg-slate-100 px-3 py-1.5 text-slate-700 hover:bg-teal-50">
+          الاستقبال والإدارة
+        </button>
+        <button onclick="toggleLang()" id="lang-btn" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100">
+          English
+        </button>
+        <button onclick="resetDemoData()" id="reset-btn" class="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100">
+          إعادة ضبط
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-6 space-y-6">
+    <!-- Notification Toast -->
+    <div id="toast" class="hidden rounded-xl border border-teal-300 bg-teal-50 p-4 text-sm font-bold text-teal-950 shadow-sm"></div>
+
+    <!-- ==================== TAB 1: PATIENT PORTAL ==================== -->
+    <section id="view-patient" class="space-y-6">
+      <!-- AI Triage Box -->
+      <div class="rounded-2xl border border-teal-200 bg-gradient-to-l from-teal-50 via-white to-white p-6 shadow-sm">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h1 id="triage-title" class="text-xl font-extrabold text-teal-950">المساعد الذكي لتوجيه التخصص الطبي</h1>
+          <span id="triage-badge" class="rounded-full bg-teal-100 px-3 py-1 text-xs font-bold text-teal-800">
+            يدعم اللهجة المصرية
+          </span>
+        </div>
+        <p id="triage-desc" class="mb-4 text-sm text-slate-600">
+          اكتب الأعراض اللي بتحس بيها (مثال: عندي نهجان وضربات قلبي سريعة، أو وجع في ضهري، أو حموضة ومغص، أو ابني سخن) وهنرشحلك التخصص المناسب فوراً:
+        </p>
+
+        <div class="flex flex-col gap-3 sm:flex-row">
+          <input
+            id="symptoms-input"
+            type="text"
+            placeholder="مثال: عندي نهجان وتقل في الصدر..."
+            class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm focus:border-teal-600 focus:outline-none"
+          />
+          <button
+            onclick="runTriage()"
+            id="triage-btn"
+            class="rounded-xl bg-teal-600 px-6 py-3 text-sm font-bold text-white hover:bg-teal-700"
+          >
+            رشّح التخصص المناسب
+          </button>
+        </div>
+
+        <div id="triage-result" class="hidden mt-4 rounded-xl border p-4"></div>
+      </div>
+
+      <!-- Filters -->
+      <div class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label id="lbl-spec" class="mb-1 block text-xs font-bold text-slate-600">التخصص الطبي</label>
+          <select id="filter-spec" onchange="renderDoctors()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="ALL">كل التخصصات</option>
+            <option value="cardiology">القلب والأوعية الدموية</option>
+            <option value="pediatrics">طب الأطفال وحديثي الولادة</option>
+            <option value="orthopedics">العظام والمفاصل</option>
+            <option value="gastroenterology">الجهاز الهضمي والكبد</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lbl-branch" class="mb-1 block text-xs font-bold text-slate-600">الفرع / المحافظة</label>
+          <select id="filter-branch" onchange="renderDoctors()" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="ALL">كل الفروع (القاهرة، الإسكندرية، الجيزة)</option>
+            <option value="cairo">مدينة نصر - القاهرة</option>
+            <option value="alex">برج العرب - الإسكندرية</option>
+            <option value="giza">الدقي - الجيزة</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lbl-ins" class="mb-1 block text-xs font-bold text-slate-600">التأمين / النقابة</label>
+          <select id="filter-insurance" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="SELF_PAY">كشف خاص (نقدي / فيزا)</option>
+            <option value="PRIVATE_INSURANCE">تأمين طبي خاص (AXA / MetLife / GlobeMed)</option>
+            <option value="SYNDICATE">نقابات مهنية (مهندسين / أطباء / محامين)</option>
+            <option value="UHIS">التأمين الصحي الشامل (UHIS)</option>
+          </select>
+        </div>
+
+        <div>
+          <label id="lbl-type" class="mb-1 block text-xs font-bold text-slate-600">نوع الكشف</label>
+          <select id="filter-type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <option value="IN_PERSON">حضور بالعيادة</option>
+            <option value="TELECONSULTATION">استشارة عن بُعد (فيديو)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Doctors Grid -->
+      <div id="doctors-grid" class="grid grid-cols-1 gap-6 md:grid-cols-2"></div>
+    </section>
+
+    <!-- ==================== TAB 2: DOCTOR DASHBOARD ==================== -->
+    <section id="view-doctor" class="hidden space-y-6">
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 id="doc-dash-title" class="text-xl font-extrabold text-slate-900">لوحة تحكم الطبيب والعيادة</h2>
+        <p id="doc-dash-sub" class="mt-1 text-sm text-slate-500">
+          متابعة الطابور اللحظي، بدء الكشف أو إنهاؤه، وحجز استشارة متابعة بعد 7 أيام بضغطة واحدة.
+        </p>
+
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full text-start text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+              <tr>
+                <th class="px-4 py-3 text-start">الدور</th>
+                <th class="px-4 py-3 text-start">المريض</th>
+                <th class="px-4 py-3 text-start">الطبيب</th>
+                <th class="px-4 py-3 text-start">الحالة</th>
+                <th class="px-4 py-3 text-start">إجراءات الطبيب</th>
+              </tr>
+            </thead>
+            <tbody id="doctor-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: ADMIN & RECEPTION ==================== -->
+    <section id="view-admin" class="hidden space-y-6">
+      <!-- Walk-in Token Generator -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h2 id="walkin-title" class="text-lg font-extrabold text-slate-900">
+          إصدار تذكرة دخول مباشر (Walk-in بدون حجز مسبق)
+        </h2>
+        <div class="mt-3 flex flex-col gap-3 sm:flex-row">
+          <input
+            id="walkin-name"
+            type="text"
+            placeholder="اسم المريض الحاضر بالاستقبال..."
+            class="flex-1 rounded-xl border border-slate-300 px-4 py-2.5 text-sm"
+          />
+          <select id="walkin-doctor" class="rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+            <option value="doc-1">أ.د. أحمد المنشاوي (قلب - مدينة نصر)</option>
+            <option value="doc-2">د. سارة عبد الرحمن (أطفال - سموحة)</option>
+            <option value="doc-3">د. محمود الشافعي (عظام - الدقي)</option>
+            <option value="doc-4">د. نهى فاروق (جهاز هضمي - مدينة نصر)</option>
+          </select>
+          <button onclick="issueWalkIn()" class="rounded-xl bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800">
+            إصدار رقم دور
+          </button>
+        </div>
+      </div>
+
+      <!-- Appointments & ETA e-Receipts -->
+      <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+        <h3 class="mb-4 text-lg font-extrabold text-slate-900">
+          الحجوزات، مخاطر التغيب، والإيصالات الإلكترونية (ETA)
+        </h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-start text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600">
+              <tr>
+                <th class="px-4 py-3 text-start">الكود / الدور</th>
+                <th class="px-4 py-3 text-start">المريض</th>
+                <th class="px-4 py-3 text-start">الطبيب والفرع</th>
+                <th class="px-4 py-3 text-start">مخاطر التغيب</th>
+                <th class="px-4 py-3 text-start">الإيصال الإلكتروني</th>
+                <th class="px-4 py-3 text-start">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="admin-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Waitlist & Law 151/2020 Audit Log -->
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 class="mb-3 font-extrabold text-slate-900">قائمة الانتظار الذكية (تُرقّى تلقائياً عند الإلغاء)</h3>
+          <ul id="waitlist-list" class="space-y-2 text-xs"></ul>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <h3 class="mb-3 font-extrabold text-slate-900">سجل التدقيق والامتثال (قانون 151 لسنة 2020)</h3>
+          <ul id="audit-list" class="max-h-56 space-y-2 overflow-y-auto text-xs"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "sehamasr_single_file_v1";
+    let lang = "ar";
+    let selectedSlot = null; // { doctorId, time }
+
+    const DOCTORS = [
+      {
+        id: "doc-1",
+        nameAr: "أ.د. أحمد المنشاوي",
+        nameEn: "Prof. Dr. Ahmed El-Menshawy",
+        titleAr: "استشاري أمراض القلب والقسطرة",
+        titleEn: "Cardiology Consultant",
+        spec: "cardiology",
+        specAr: "القلب والأوعية الدموية",
+        specEn: "Cardiology",
+        branch: "cairo",
+        branchAr: "مدينة نصر - القاهرة",
+        branchEn: "Nasr City - Cairo",
+        fee: 500,
+        slots: ["17:00", "17:20", "17:40", "18:00", "18:20", "19:00"]
+      },
+      {
+        id: "doc-2",
+        nameAr: "د. سارة عبد الرحمن",
+        nameEn: "Dr. Sara Abdelrahman",
+        titleAr: "أخصائي طب الأطفال وحديثي الولادة",
+        titleEn: "Pediatrics Specialist",
+        spec: "pediatrics",
+        specAr: "طب الأطفال وحديثي الولادة",
+        specEn: "Pediatrics",
+        branch: "alex",
+        branchAr: "سموحة - الإسكندرية",
+        branchEn: "Smouha - Alexandria",
+        fee: 350,
+        slots: ["17:00", "17:30", "18:00", "18:30", "19:00"]
+      },
+      {
+        id: "doc-3",
+        nameAr: "د. محمود الشافعي",
+        nameEn: "Dr. Mahmoud El-Shafei",
+        titleAr: "استشاري جراحة العظام والمناظير",
+        titleEn: "Orthopedics Consultant",
+        spec: "orthopedics",
+        specAr: "العظام والمفاصل",
+        specEn: "Orthopedics",
+        branch: "giza",
+        branchAr: "الدقي - الجيزة",
+        branchEn: "Dokki - Giza",
+        fee: 450,
+        slots: ["17:20", "18:00", "18:40", "19:20", "20:00"]
+      },
+      {
+        id: "doc-4",
+        nameAr: "د. نهى فاروق",
+        nameEn: "Dr. Noha Farouk",
+        titleAr: "استشاري الجهاز الهضمي والكبد",
+        titleEn: "Gastroenterology Consultant",
+        spec: "gastroenterology",
+        specAr: "الجهاز الهضمي والكبد",
+        specEn: "Gastroenterology",
+        branch: "cairo",
+        branchAr: "برج العرب - الاسكندرية",
+        branchEn: "Borg elarab- Alex",
+        fee: 400,
+        slots: ["17:00", "17:40", "18:20", "19:00"]
+      }
+    ];
+
+    function initialState() {
+      return {
+        appointments: [
+          {
+            id: "appt-1",
+            code: "SHM-10001",
+            doctorId: "doc-1",
+            time: "17:00",
+            queueNumber: 1,
+            patientName: "محمد طارق حسن",
+            phone: "+201112223334",
+            insurance: "SYNDICATE",
+            type: "IN_PERSON",
+            status: "CHECKED_IN",
+            noShowRisk: 0.12,
+            fee: 500,
+            etaUuid: "ETA-EG-2026-88412"
+          },
+          {
+            id: "appt-2",
+            code: "SHM-10002",
+            doctorId: "doc-2",
+            time: "17:00",
+            queueNumber: 1,
+            patientName: "مريم عادل محمود",
+            phone: "+201223334445",
+            insurance: "PRIVATE_INSURANCE",
+            type: "IN_PERSON",
+            status: "CONFIRMED",
+            noShowRisk: 0.38,
+            fee: 350,
+            etaUuid: null
+          }
+        ],
+        waitlist: [
+          {
+            id: "wl-1",
+            patientName: "كريم مصطفى إبراهيم",
+            phone: "+201009988776",
+            doctorId: "doc-1",
+            specAr: "القلب والأوعية الدموية"
+          }
+        ],
+        auditLogs: [
+          { action: "PDPL_CONSENT_LOGGED", detail: "Law 151/2020 consent captured for SHM-10001" },
+          { action: "ETA_ERECEIPT_ISSUED", detail: "Receipt ETA-EG-2026-88412 issued" }
+        ]
+      };
+    }
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      const def = initialState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+      return def;
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function resetDemoData() {
+      state = initialState();
+      saveState();
+      selectedSlot = null;
+      showToast(lang === "ar" ? "تمت إعادة ضبط البيانات التجريبية بنجاح." : "Demo data reset.");
+      renderAll();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    function switchTab(tab) {
+      ["patient", "doctor", "admin"].forEach((t) => {
+        document.getElementById(`view-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = "tab-btn rounded-lg bg-teal-600 px-3 py-1.5 text-white";
+        } else {
+          btn.className = "tab-btn rounded-lg bg-slate-100 px-3 py-1.5 text-slate-700 hover:bg-teal-50";
+        }
+      });
+      renderAll();
+    }
+
+    function toggleLang() {
+      lang = lang === "ar" ? "en" : "ar";
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      document.body.className = `${lang} min-h-screen bg-slate-50 text-slate-900`;
+      document.getElementById("lang-btn").textContent = lang === "ar" ? "English" : "العربية";
+      applyStaticLabels();
+      renderAll();
+    }
+
+    function applyStaticLabels() {
+      const isAr = lang === "ar";
+      document.getElementById("brand-title").textContent = isAr ? "صحة مصر الطبية" : "SehaMasr Healthcare";
+      document.getElementById("brand-sub").textContent = isAr ? "القاهرة • الإسكندرية • الجيزة" : "Cairo • Alexandria • Giza";
+      document.getElementById("tab-patient").textContent = isAr ? "بوابة المريض والحجز" : "Patient Portal";
+      document.getElementById("tab-doctor").textContent = isAr ? "لوحة الطبيب" : "Doctor Dashboard";
+      document.getElementById("tab-admin").textContent = isAr ? "الاستقبال والإدارة" : "Reception & Admin";
+      document.getElementById("reset-btn").textContent = isAr ? "إعادة ضبط" : "Reset";
+      document.getElementById("triage-title").textContent = isAr ? "المساعد الذكي لتوجيه التخصص الطبي" : "AI Medical Specialty Triage";
+      document.getElementById("triage-badge").textContent = isAr ? "يدعم اللهجة المصرية" : "Egyptian Arabic NLP";
+      document.getElementById("triage-desc").textContent = isAr
+        ? "اكتب الأعراض اللي بتحس بيها (مثال: عندي نهجان وضربات قلبي سريعة، أو وجع في ضهري، أو حموضة ومغص، أو ابني سخن) وهنرشحلك التخصص المناسب فوراً:"
+        : "Describe your symptoms in Arabic or English to route you to the right department:";
+      document.getElementById("triage-btn").textContent = isAr ? "رشّح التخصص المناسب" : "Suggest Specialty";
+    }
+
+    function runTriage() {
+      const txt = document.getElementById("symptoms-input").value.toLowerCase().trim();
+      if (!txt) return;
+
+      let rule = {
+        spec: "cardiology",
+        nameAr: "القلب والأوعية الدموية",
+        nameEn: "Cardiology",
+        emergency: false
+      };
+
+      if (txt.includes("صدر") || txt.includes("نهجان") || txt.includes("قلب") || txt.includes("ضغط") || txt.includes("chest")) {
+        rule = { spec: "cardiology", nameAr: "القلب والأوعية الدموية", nameEn: "Cardiology", emergency: txt.includes("مش قادر أخد نفسي") || txt.includes("ألم شديد في صدري") };
+      } else if (txt.includes("معدة") || txt.includes("حموضة") || txt.includes("مغص") || txt.includes("بطن") || txt.includes("قولون") || txt.includes("stomach")) {
+        rule = { spec: "gastroenterology", nameAr: "الجهاز الهضمي والكبد", nameEn: "Gastroenterology", emergency: false };
+      } else if (txt.includes("ضهر") || txt.includes("ظهر") || txt.includes("ركبة") || txt.includes("مفاصل") || txt.includes("عظم") || txt.includes("back") || txt.includes("knee")) {
+        rule = { spec: "orthopedics", nameAr: "العظام والمفاصل", nameEn: "Orthopedics", emergency: false };
+      } else if (txt.includes("ابني") || txt.includes("بنتي") || txt.includes("طفل") || txt.includes("سخن") || txt.includes("baby") || txt.includes("child")) {
+        rule = { spec: "pediatrics", nameAr: "طب الأطفال وحديثي الولادة", nameEn: "Pediatrics", emergency: false };
+      }
+
+      document.getElementById("filter-spec").value = rule.spec;
+      renderDoctors();
+
+      const box = document.getElementById("triage-result");
+      box.classList.remove("hidden");
+      box.className = `mt-4 rounded-xl border p-4 ${rule.emergency ? "border-red-300 bg-red-50 text-red-950" : "border-teal-200 bg-white"}`;
+
+      const disc = lang === "ar"
+        ? "تنبيه طبي: هذا التوجيه استرشادي لتحديد التخصص فقط ولا يُعد تشخيصاً طبياً. في الطوارئ الشديدة يرجى التوجه لأقرب طوارئ أو الاتصال بالإسعاف (123)."
+        : "Medical Disclaimer: Specialty guidance only, not a diagnosis. For emergencies, call Egypt Ambulance (123).";
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="font-bold text-teal-800">${lang === "ar" ? "التخصص المقترح: " : "Recommended: "}${lang === "ar" ? rule.nameAr : rule.nameEn}</span>
+          ${rule.emergency ? `<span class="rounded-lg bg-red-600 px-3 py-1 text-xs font-bold text-white">${lang === "ar" ? "طوارئ! اتصل بـ 123" : "EMERGENCY! CALL 123"}</span>` : ""}
+        </div>
+        <p class="mt-2 text-xs text-slate-600">${disc}</p>
+      `;
+    }
+
+    function renderDoctors() {
+      const isAr = lang === "ar";
+      const specFilter = document.getElementById("filter-spec").value;
+      const branchFilter = document.getElementById("filter-branch").value;
+      const grid = document.getElementById("doctors-grid");
+
+      const list = DOCTORS.filter(
+        (d) => (specFilter === "ALL" || d.spec === specFilter) && (branchFilter === "ALL" || d.branch === branchFilter)
+      );
+
+      grid.innerHTML = list.map((doc) => {
+        const docAppts = state.appointments.filter((a) => a.doctorId === doc.id && a.status !== "CANCELLED");
+        const activeAppt = docAppts.find((a) => a.status === "CHECKED_IN" || a.status === "IN_CONSULTATION");
+        const currentToken = activeAppt ? activeAppt.queueNumber : 0;
+        const isSelectedDoc = selectedSlot && selectedSlot.doctorId === doc.id;
+
+        return `
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h3 class="text-lg font-extrabold text-slate-900">${isAr ? doc.nameAr : doc.nameEn}</h3>
+                <p class="text-sm font-bold text-teal-700">${isAr ? doc.specAr : doc.specEn} — ${isAr ? doc.titleAr : doc.titleEn}</p>
+                <p class="mt-1 text-xs text-slate-500">${isAr ? doc.branchAr : doc.branchEn}</p>
+              </div>
+              <span class="rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-extrabold text-emerald-700">
+                ${doc.fee} ${isAr ? "ج.م" : "EGP"}
+              </span>
+            </div>
+
+            <div class="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 text-xs">
+              <span class="text-slate-600">${isAr ? "الطابور اللحظي بالعيادة:" : "Live Clinic Queue:"}</span>
+              <span class="font-bold text-slate-900">
+                ${isAr ? `الدور الحالي #${currentToken} | حجوزات اليوم: ${docAppts.length}` : `Current #${currentToken} | Today: ${docAppts.length}`}
+              </span>
+            </div>
+
+            <div class="mt-4">
+              <div class="mb-2 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">${isAr ? "المواعيد المتاحة اليوم:" : "Today's Slots:"}</span>
+                <button onclick="addToWaitlist('${doc.id}')" class="text-xs font-bold text-amber-700 hover:underline">
+                  ${isAr ? "+ انضم لقائمة الانتظار الذكية" : "+ Join Smart Waitlist"}
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${doc.slots.map((time) => {
+                  const taken = docAppts.some((a) => a.time === time);
+                  const active = isSelectedDoc && selectedSlot.time === time;
+                  return `
+                    <button
+                      ${taken ? "disabled" : `onclick="selectSlot('${doc.id}', '${time}')"`}
+                      class="rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                        taken
+                          ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 line-through"
+                          : active
+                          ? "border-teal-600 bg-teal-600 text-white"
+                          : "border-slate-300 bg-white text-slate-700 hover:border-teal-600"
+                      }"
+                    >${time}</button>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+
+            ${isSelectedDoc ? `
+              <div class="mt-4 space-y-3 border-t border-slate-100 pt-4">
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input id="book-name-${doc.id}" type="text" value="أحمد محمود علي" placeholder="${isAr ? "اسم المريض" : "Patient Name"}" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                  <input id="book-phone-${doc.id}" type="text" value="+201012345678" placeholder="+201xxxxxxxxx" class="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
+                </div>
+                <label class="flex items-start gap-2 text-xs text-slate-600">
+                  <input id="book-consent-${doc.id}" type="checkbox" class="mt-0.5 rounded border-slate-300 text-teal-600" />
+                  <span>${isAr ? "أوافق على معالجة بياناتي الصحية وفقاً لقانون حماية البيانات المصري رقم 151 لسنة 2020." : "I consent under Egypt PDPL Law No. 151/2020."}</span>
+                </label>
+                <button onclick="confirmBooking('${doc.id}')" class="w-full rounded-xl bg-teal-600 py-2.5 text-xs font-bold text-white hover:bg-teal-700">
+                  ${isAr ? `تأكيد الحجز الساعة ${selectedSlot.time}` : `Confirm Booking at ${selectedSlot.time}`}
+                </button>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectSlot(doctorId, time) {
+      selectedSlot = { doctorId, time };
+      renderDoctors();
+    }
+
+    function confirmBooking(doctorId) {
+      const consent = document.getElementById(`book-consent-${doctorId}`).checked;
+      if (!consent) {
+        showToast(lang === "ar" ? "يرجى الموافقة على إقرار حماية البيانات (قانون 151 لسنة 2020) أولاً." : "Please check Law 151/2020 consent first.");
+        return;
+      }
+
+      const name = document.getElementById(`book-name-${doctorId}`).value.trim() || "مريض";
+      const phone = document.getElementById(`book-phone-${doctorId}`).value.trim() || "+201000000000";
+      const doc = DOCTORS.find((d) => d.id === doctorId);
+      const docAppts = state.appointments.filter((a) => a.doctorId === doctorId && a.status !== "CANCELLED");
+
+      if (docAppts.some((a) => a.time === selectedSlot.time)) {
+        showToast(lang === "ar" ? "عذراً، تم حجز هذا الموعد للتو." : "Slot already booked.");
+        return;
+      }
+
+      const code = `SHM-${Math.floor(10000 + Math.random() * 90000)}`;
+      const queueNumber = docAppts.length + 1;
+
+      state.appointments.push({
+        id: "appt-" + Date.now(),
+        code,
+        doctorId,
+        time: selectedSlot.time,
+        queueNumber,
+        patientName: name,
+        phone,
+        insurance: document.getElementById("filter-insurance").value,
+        type: document.getElementById("filter-type").value,
+        status: "CONFIRMED",
+        noShowRisk: 0.14,
+        fee: doc.fee,
+        etaUuid: null
+      });
+
+      state.auditLogs.unshift({
+        action: "APPOINTMENT_BOOKED_AND_CONSENT",
+        detail: `${code} for ${name} (${doc.nameAr}) — Law 151/2020 logged`
+      });
+
+      selectedSlot = null;
+      saveState();
+      showToast(lang === "ar" ? `✅ تم تأكيد الحجز! كود: ${code} | رقم الدور: #${queueNumber}` : `✅ Booked! Code: ${code} | Token: #${queueNumber}`);
+      renderAll();
+    }
+
+    function addToWaitlist(doctorId) {
+      const doc = DOCTORS.find((d) => d.id === doctorId);
+      state.waitlist.push({
+        id: "wl-" + Date.now(),
+        patientName: "مريض قائمة انتظار (" + (state.waitlist.length + 1) + ")",
+        phone: "+201055556666",
+        doctorId,
+        specAr: doc.specAr
+      });
+      saveState();
+      showToast(lang === "ar" ? `🕒 تمت الإضافة لقائمة الانتظار الذكية لدى ${doc.nameAr}.` : `🕒 Added to waitlist for ${doc.nameEn}.`);
+      renderAll();
+    }
+
+    function updateStatus(apptId, status) {
+      const appt = state.appointments.find((a) => a.id === apptId);
+      if (appt) appt.status = status;
+      saveState();
+      renderAll();
+    }
+
+    function bookFollowUp(apptId) {
+      const appt = state.appointments.find((a) => a.id === apptId);
+      if (!appt) return;
+      const code = `SHM-${Math.floor(10000 + Math.random() * 90000)}`;
+      state.appointments.push({
+        id: "appt-" + Date.now(),
+        code,
+        doctorId: appt.doctorId,
+        time: "18:00 (متابعة بعد 7 أيام)",
+        queueNumber: state.appointments.length + 1,
+        patientName: appt.patientName,
+        phone: appt.phone,
+        insurance: appt.insurance,
+        type: "FOLLOW_UP",
+        status: "CONFIRMED",
+        noShowRisk: 0.08,
+        fee: 150,
+        etaUuid: null
+      });
+      saveState();
+      showToast(lang === "ar" ? `✅ تم حجز استشارة متابعة بعد 7 أيام بكود ${code}` : `✅ 7-day follow-up booked: ${code}`);
+      renderAll();
+    }
+
+    function issueWalkIn() {
+      const name = document.getElementById("walkin-name").value.trim();
+      const doctorId = document.getElementById("walkin-doctor").value;
+      if (!name) return;
+      const doc = DOCTORS.find((d) => d.id === doctorId);
+      const count = state.appointments.filter((a) => a.doctorId === doctorId).length;
+      const code = `SHM-${Math.floor(10000 + Math.random() * 90000)}`;
+      const qNum = count + 1;
+
+      state.appointments.push({
+        id: "appt-" + Date.now(),
+        code,
+        doctorId,
+        time: "حضور مباشر (Walk-in)",
+        queueNumber: qNum,
+        patientName: name,
+        phone: "+201099990000",
+        insurance: "SELF_PAY",
+        type: "WALK_IN",
+        status: "CHECKED_IN",
+        noShowRisk: 0.05,
+        fee: doc.fee,
+        etaUuid: null
+      });
+      document.getElementById("walkin-name").value = "";
+      saveState();
+      showToast(lang === "ar" ? `🎫 تم إصدار تذكرة دور #${qNum} للمريض ${name}` : `🎫 Walk-in Token #${qNum} issued for ${name}`);
+      renderAll();
+    }
+
+    function cancelAndPromote(apptId) {
+      const appt = state.appointments.find((a) => a.id === apptId);
+      if (!appt) return;
+      appt.status = "CANCELLED";
+
+      const wlIndex = state.waitlist.findIndex((w) => w.doctorId === appt.doctorId);
+      if (wlIndex !== -1) {
+        const promotedPatient = state.waitlist.splice(wlIndex, 1)[0];
+        const newCode = `SHM-${Math.floor(10000 + Math.random() * 90000)}`;
+        state.appointments.push({
+          id: "appt-" + Date.now(),
+          code: newCode,
+          doctorId: appt.doctorId,
+          time: appt.time,
+          queueNumber: appt.queueNumber,
+          patientName: promotedPatient.patientName,
+          phone: promotedPatient.phone,
+          insurance: "SELF_PAY",
+          type: "IN_PERSON",
+          status: "CONFIRMED",
+          noShowRisk: 0.1,
+          fee: appt.fee,
+          etaUuid: null
+        });
+        state.auditLogs.unshift({
+          action: "WAITLIST_AUTO_PROMOTED",
+          detail: `Promoted ${promotedPatient.patientName} to ${appt.time} (${newCode})`
+        });
+        showToast(lang === "ar" ? `⚡ تم إلغاء الموعد وترقية ${promotedPatient.patientName} تلقائياً بكود ${newCode}!` : `⚡ Cancelled & auto-promoted ${promotedPatient.patientName} (${newCode})!`);
+      } else {
+        showToast(lang === "ar" ? "تم إلغاء الموعد." : "Appointment cancelled.");
+      }
+
+      saveState();
+      renderAll();
+    }
+
+    function issueEtaReceipt(apptId) {
+      const appt = state.appointments.find((a) => a.id === apptId);
+      if (!appt) return;
+      appt.etaUuid = `ETA-EG-2026-${Math.floor(100000 + Math.random() * 900000)}`;
+      state.auditLogs.unshift({
+        action: "ETA_ERECEIPT_ISSUED",
+        detail: `Issued ${appt.etaUuid} for ${appt.code} (${appt.fee} EGP)`
+      });
+      saveState();
+      showToast(lang === "ar" ? `🧾 تم إصدار إيصال إلكتروني: ${appt.etaUuid}` : `🧾 ETA e-Receipt issued: ${appt.etaUuid}`);
+      renderAll();
+    }
+
+    function renderDoctorTable() {
+      const isAr = lang === "ar";
+      const tbody = document.getElementById("doctor-table-body");
+      tbody.innerHTML = state.appointments.map((a) => {
+        const doc = DOCTORS.find((d) => d.id === a.doctorId);
+        return `
+          <tr>
+            <td class="px-4 py-3 font-extrabold text-teal-700">#${a.queueNumber} <span class="text-xs text-slate-400">(${a.time})</span></td>
+            <td class="px-4 py-3 font-bold">${a.patientName} <div class="text-xs text-slate-400">${a.code}</div></td>
+            <td class="px-4 py-3 text-xs font-semibold">${isAr ? doc.nameAr : doc.nameEn}</td>
+            <td class="px-4 py-3"><span class="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-bold text-teal-800">${a.status}</span></td>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap gap-1.5">
+                <button onclick="updateStatus('${a.id}', 'IN_CONSULTATION')" class="rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-bold text-white hover:bg-amber-600">${isAr ? "بدء الكشف" : "Start"}</button>
+                <button onclick="updateStatus('${a.id}', 'COMPLETED')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700">${isAr ? "إنهاء" : "Done"}</button>
+                <button onclick="bookFollowUp('${a.id}')" class="rounded-lg border border-teal-600 px-2.5 py-1 text-xs font-bold text-teal-700 hover:bg-teal-50">${isAr ? "+ متابعة" : "+ Follow-up"}</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderAdminTable() {
+      const isAr = lang === "ar";
+      const tbody = document.getElementById("admin-table-body");
+      tbody.innerHTML = state.appointments.map((a) => {
+        const doc = DOCTORS.find((d) => d.id === a.doctorId);
+        const riskPct = Math.round(a.noShowRisk * 100);
+        return `
+          <tr>
+            <td class="px-4 py-3 font-bold">${a.code} <span class="text-teal-700">(#${a.queueNumber})</span></td>
+            <td class="px-4 py-3">${a.patientName}</td>
+            <td class="px-4 py-3 text-xs"><div>${doc.nameAr}</div><div class="text-slate-400">${doc.branchAr}</div></td>
+            <td class="px-4 py-3">
+              <span class="rounded-full px-2.5 py-0.5 text-xs font-bold ${riskPct > 30 ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}">${riskPct}%</span>
+            </td>
+            <td class="px-4 py-3 text-xs">
+              ${a.etaUuid ? `<span class="font-mono font-bold text-emerald-700">${a.etaUuid}</span>` : `<span class="text-amber-700">${a.fee} ج.م</span>`}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex flex-wrap gap-1.5">
+                ${!a.etaUuid && a.status !== "CANCELLED" ? `<button onclick="issueEtaReceipt('${a.id}')" class="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700">${isAr ? "إيصال ETA" : "ETA Receipt"}</button>` : ""}
+                ${a.status !== "CANCELLED" ? `<button onclick="cancelAndPromote('${a.id}')" class="rounded-lg bg-red-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-red-700">${isAr ? "إلغاء وترقية" : "Cancel & Fill"}</button>` : `<span class="text-xs font-bold text-slate-400">${isAr ? "ملغي" : "Cancelled"}</span>`}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      const wlEl = document.getElementById("waitlist-list");
+      wlEl.innerHTML = state.waitlist.length
+        ? state.waitlist.map((w) => `<li class="rounded-lg bg-amber-50 p-3 font-bold text-amber-950">${w.patientName} — ${w.specAr}</li>`).join("")
+        : `<li class="text-slate-400">${isAr ? "لا يوجد مرضى في قائمة الانتظار حالياً." : "Waitlist is empty."}</li>`;
+
+      const auditEl = document.getElementById("audit-list");
+      auditEl.innerHTML = state.auditLogs.map((l) => `
+        <li class="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+          <span class="font-mono font-bold text-teal-800">${l.action}</span> • <span class="text-slate-600">${l.detail}</span>
+        </li>
+      `).join("");
+    }
+
+    function renderAll() {
+      renderDoctors();
+      renderDoctorTable();
+      renderAdminTable();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
